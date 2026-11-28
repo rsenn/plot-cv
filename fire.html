@@ -168,14 +168,20 @@
       /* fullscreen + landscape lock: needs a user gesture, so it is armed on the first touch/click */
       (function () {
         var de = document.documentElement;
+        /* locks the orientation the phone is in (landscape-primary if it is upright): 'landscape' alone would still let
+           the page flip by 180 degrees when the phone is turned */
+        function orient() {
+          try {
+            var o = screen.orientation;
+            if(o && o.lock) o.lock(/^landscape/.test(o.type) ? o.type : 'landscape-primary').catch(function () {});
+          } catch (e) {}
+        }
         function lock() {
           var req = de.requestFullscreen || de.webkitRequestFullscreen;
           var p = req && !(document.fullscreenElement || document.webkitFullscreenElement) ? req.call(de, { navigationUI: 'hide' }) : null;
-          function orient() {
-            try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(function () {}); } catch (e) {}
-          }
           p && p.then ? p.then(orient, function () {}) : orient();
         }
+        orient();      // an installed app may lock at once, a tab only after the fullscreen of the first tap
         ['pointerdown', 'touchend', 'click'].forEach(function (t) {
           addEventListener(t, function f() {
             lock();
