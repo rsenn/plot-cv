@@ -14,7 +14,7 @@ import { chainRight, define, getConstructorChain, getPrototypeChain, getset, isC
 import trkl from './lib/trkl.js';
 import miscfixed6x13 from './static/json/miscfixed6x13.js';
 import { wasmBrowserInstantiate } from './wasm-helpers.js';
-import { ApplyEmbers, ApplyGusts, ApplyLogs, Ember, FireStep, Gust, Log, Sparks } from './fire-core.js';
+import { ApplyEmbers, ApplyGusts, ApplyLogs, Ember, Feed, FireStep, FuelStep, FUEL_BASE, Gust, Log, OwnerOf, Sparks } from './fire-core.js';
 
 console.log('fire.js loaded!');
 
@@ -110,6 +110,22 @@ function CreatePaletteHSL() {
   }
 
   return colors;
+}
+
+/* the colour of somebody's strokes and text: hue 90..330 from the owner
+ * number, so it never looks like fire. Brightness follows the heat. */
+const ownerPalettes = new Map();
+
+function OwnerPalette(owner) {
+  let palette = ownerPalettes.get(owner);
+
+  if(!palette) {
+    const hue = 90 + ((owner - 1) / 253) * 240;
+
+    ownerPalettes.set(owner, (palette = Array.from({ length: 256 }, (v, heat) => new HSLA(hue, 90, (70 * heat) / 255).toRGBA())));
+  }
+
+  return palette;
 }
 
 class DrawList extends LinkedList {
@@ -467,6 +483,15 @@ function main() {
   const pixels = Array.from({ length: height + 2 }).map((v, i) => new Uint8ClampedArray(buffer, i * width, width));
   const gusts = [], logs = [], sparks = [];                 // oxygen puffs, burning logs, rising sparks (fire-core.js)
   let lastNow = performance.now() / 1000;
+  // the fuel bed sits right behind the pixels, the wasm step reads it
+  const fuel = new Uint8Array(buffer, width * (height + 2), width);
+  let frame = 0;
+
+  fuel.fill(FUEL_BASE);
+
+  // who wrote each cell, see OwnerOf
+  const ownerMap = new Uint8Array(width * height);
+  const me = OwnerOf(globalThis.cid);
   const embers = (globalThis.embers = []);                 // strokes and text that keep glowing for a while (fire-core.js)
   const { context } = crosskit;
   const image = context.createImageData(width, height);
@@ -525,15 +550,23 @@ function main() {
 
     lastNow = now;
 
+    FuelStep(fuel, frame++);
+
     if(wasmStep) wasmStep(width, height, now);
-    else FireStep(pixels, width, height, now, RandomByte);
+    else FireStep(pixels, width, height, now, RandomByte, fuel);
 
-    for(let draw of drawList.dequeue()) Ember(embers, draw.x, draw.y, now, 'stroke', draw.size);
+    ownerMap.fill(0);
 
-    ApplyLogs(pixels, width, height, logs, now, RandomByte);
+    for(let draw of drawList.dequeue()) {
+      // drawing feeds the flame under the stroke
+      Feed(fuel, draw.x, 6);
+      Ember(embers, draw.x, draw.y, now, 'stroke', draw.size, false, draw.owner ?? me);
+    }
+
+    ApplyLogs(pixels, width, height, logs, now, RandomByte, fuel);
     ApplyGusts(pixels, width, height, gusts, now);
     Sparks(pixels, width, height, sparks, now, dt, RandomByte);
-    ApplyEmbers(pixels, width, height, embers, now, RandomByte);
+    ApplyEmbers(pixels, width, height, embers, now, RandomByte, ownerMap);
 
     for(let group of fixedList) for (let draw of group) DrawPixel(draw, (randInt() & 0xff) | 0x80);
   }
@@ -546,7 +579,8 @@ function main() {
 
     for(let y = 0; y < height; y++) {
       for(let x = 0; x < width; x++) {
-        const c = palette[pixels[y][x]];
+        const o = ownerMap[y * width + x],
+          c = (o ? OwnerPalette(o) : palette)[pixels[y][x]];
         data[i++] = c.r;
         data[i++] = c.g;
         data[i++] = c.b;
@@ -612,11 +646,11 @@ function main() {
   }
 
   /* a glyph becomes long-lived embers: it stays readable for a while instead of being smeared into the fire */
-  function PutText(key, x, y) {
+  function PutText(key, x, y, owner = me) {
     const a = miscfixed6x13[key];
     const now = performance.now() / 1000;
 
-    for(let ty = 0; ty < a.length * 2; ++ty) for (let tx = 0; tx < a[0].length * 2; ++tx) if(a[ty >> 1][tx >> 1] > 64) Ember(embers, x + tx, y + ty, now, 'text', 1, true);
+    for(let ty = 0; ty < a.length * 2; ++ty) for (let tx = 0; tx < a[0].length * 2; ++tx) if(a[ty >> 1][tx >> 1] > 64) Ember(embers, x + tx, y + ty, now, 'text', 1, true, owner);
   }
 
   /* a tap blows oxygen into the fire, a still long press puts a log on it; both are shown to the others, too */
@@ -642,6 +676,24 @@ function main() {
       /*SendWS({ type: 'rects', cid, rects: GetRects() });*/
     },
   });
+
+  /* the corner shows whether the others can see what we do */
+  const status = document.getElementById('status');
+
+  if(status)
+    setInterval(() => {
+      const now = Date.now(),
+        rs = globalThis.ws?.readyState,
+        state = rs === 1 ? 'on' : rs === 0 ? 'wait' : 'off',
+        n = net.others;
+
+      for(const [id, t] of net.pending) if(now - t > 30000) net.pending.delete(id);
+
+      const lost = [...net.pending.values()].filter(t => now - t > 3000).length;
+
+      status.dataset.state = state;
+      status.textContent = (state == 'on' ? (n === null ? '' : n == 0 ? 'alone' : n == 1 ? '1 other' : n + ' others') : state == 'wait' ? 'connecting' : 'offline') + (lost ? ` \u00b7 ${lost} not delivered` : '');
+    }, 500);
 
   let str = '';
   let xpos = 0;
@@ -884,7 +936,7 @@ function ParseJSON(s) {
   return r;
 }
 
-function ReplayTrail(trail, time = performance.now() + 20) {
+function ReplayTrail(trail, time = performance.now() + 20, owner) {
   let prev,
     ret = [];
 
@@ -895,7 +947,7 @@ function ReplayTrail(trail, time = performance.now() + 20) {
       let index = ret.length;
       let i = 0;
       for(let [x, y] of Bresenham(prev.x, prev.y, pt.x, pt.y)) {
-        /*      if(i++ > 0) */ ret.push({ x, y, time: 0, size: 2 });
+        /*      if(i++ > 0) */ ret.push({ x, y, time: 0, size: 2, owner });
       }
       if(ret[index] !== undefined) {
         ret[index].time = pt.time;
@@ -903,6 +955,7 @@ function ReplayTrail(trail, time = performance.now() + 20) {
       if(ret[ret.length - 1]) ret[ret.length - 1].size = 2;
     } else {
       pt.size = 2;
+      pt.owner = owner;
       ret.push(pt);
     }
     prev = pt;
@@ -937,22 +990,36 @@ function NewWS(handlers) {
           continue;
         }
 
-        if(data.type != 'event') if (!data.cid || globalThis.cid != data.cid) console.log('WS receive:', data);
+        // an ack names our own message, which is seen already
+        if(data.type != 'ack' && data.id && Seen(data.id)) {
+          chunks = '';
+          continue;
+        }
+
+        if(!['event', 'ack', 'presence'].includes(data.type)) if (!data.cid || globalThis.cid != data.cid) console.log('WS receive:', data);
 
         switch (data.type) {
           case 'event':
             break;
           case 'blaze': {
-            ReplayTrail(data.trail);
+            ReplayTrail(data.trail, undefined, OwnerOf(data.cid));
+            break;
+          }
+          case 'ack': {
+            net.pending.delete(data.id);
+            break;
+          }
+          case 'presence': {
+            if(Number.isFinite(data.n)) net.others = Math.max(0, data.n - 1);
             break;
           }
           case 'gust':
           case 'log': {
-            if(data.cid != globalThis.cid && Number.isFinite(data.x) && Number.isFinite(data.y)) globalThis[data.type == 'gust' ? 'AddGust' : 'AddLog'](data.x, data.y, true);
+            if(Number.isFinite(data.x) && Number.isFinite(data.y)) globalThis[data.type == 'gust' ? 'AddGust' : 'AddLog'](data.x, data.y, true);
             break;
           }
           case 'text': {
-            if(data.cid != globalThis.cid && typeof data.key == 'string' && data.key.length == 1) globalThis.PutText(data.key, data.x | 0, data.y | 0);
+            if(typeof data.key == 'string' && data.key.length == 1) globalThis.PutText(data.key, data.x | 0, data.y | 0, OwnerOf(data.cid));
             break;
           }
           case 'eval': {
@@ -1023,9 +1090,39 @@ function GetRects() {
   return rects;
 }
 
+/* network state shared with the status corner
+ *  - seen: ids of messages already shown, so a replay after a reconnect
+ *    or a reload shows nothing twice
+ *  - pending: id -> time sent, until the server acks it
+ *  - others: how many are in the room besides us, from presence
+ */
+const net = (globalThis.net = { seq: 0, sid: randStr(4, '0123456789abcdef'), seen: new Set(), pending: new Map(), others: null });
+const IDENTIFIED = new Set(['blaze', 'text', 'log', 'gust']);
+
+/* true if the id was seen before, else remembers it */
+function Seen(id) {
+  if(net.seen.has(id))
+    return true;
+
+  net.seen.add(id);
+
+  if(net.seen.size > 3000)
+    net.seen.delete(net.seen.values().next().value);
+
+  return false;
+}
+
 function SendWS(msg) {
-  if(ws.readyState != ws.OPEN) return;
   if(!('cid' in msg)) msg = { cid: globalThis.cid, ...msg };
+
+  if(IDENTIFIED.has(msg.type)) {
+    msg.id ??= `${msg.cid.slice(0, 8)}${net.sid}.${++net.seq}`;
+    Seen(msg.id);
+    // stays pending when we are offline, then it counts as not delivered
+    net.pending.set(msg.id, Date.now());
+  }
+
+  if(!globalThis.ws || ws.readyState != ws.OPEN) return;
 
   //console.log('WS send:',msg);
 

@@ -130,6 +130,17 @@ instead of stamping glyphs into the fire.
 
 Before anything public: remove or gate the `eval` message.
 
+## Open work
+
+- POSTPONED: typing on phones (hidden input, text where you tap, backspace/enter).
+- Ideas not started: fuel map as 2D (needs a bigger wasm memory), sparks that follow
+  the wind, a keyboard-free way to pick a colour.
+
+Do not commit/restart/deploy without being asked. A restart of fire-server wipes the
+room history. Deploy order for the presence/ack work: restart fire-server FIRST, then
+deploy the site (a new client against the old server never gets acks and would show
+every message as not delivered).
+
 ## Open questions
 
 - Text from keyboard only, or also a touch keyboard on phones?
@@ -175,3 +186,25 @@ Before anything public: remove or gate the `eval` message.
   0.27 ms vs 0.42 ms per frame in node, so only ~1.5x: the point is headroom for a
   bigger grid. Only the step is ported; logs, gusts, sparks, embers stay in JS (sparse).
   If `fire-core.js` `FireStep` changes, `index.ts` has to change with it.
+- 2026-11-28: presence, acks and connection state. Server: `presence {n}` to the room
+  on every join/leave, `ack {id}` to the sender only; neither is in ALLOW, so clients
+  cannot forge them. Client: every blaze/text/log/gust carries an `id`
+  (cid prefix + session + counter); a Set of seen ids drops repeats, so a reconnect
+  or reload replays the room history without showing anything twice (own strokes and
+  text come back after a reload, the old cid filters are gone). A corner indicator
+  top-left (dot: green connected, amber connecting, red offline) shows "alone",
+  "1 other", "N others" and "N not delivered" (no ack within 3 s, forgotten after 30 s).
+- 2026-11-28: per-user colour. Hue 90..330 from an FNV hash of the cid
+  (`OwnerOf`), never fire coloured. Heat stays colourless: embers carry an owner,
+  `ApplyEmbers` fills an owner map, `Redraw` tints those cells (thin coloured
+  strokes and text under the flame). Remote strokes/text use the sender's colour.
+- 2026-11-28: fuel bed and heat-dependent decay (A3 as a 1D bed, A5). One byte per
+  column behind the pixels (`FUEL_BASE` 160 = normal): drawing feeds the columns
+  under the stroke, a burning log feeds the flame above it, the bed relaxes to
+  normal within seconds. Decay: k += ((avg - 64) >> 4), capped at 257, so hot cores
+  leap in thin tongues (mean flame height 32 -> 60 px in the sim) and cool edges die
+  sooner. Pivot 64 chosen by eye (32 makes pillars, 128 lowers the whole fire).
+  Mirrored in `fire/assembly/index.ts`; the node compare with a changing fuel bed
+  is 0 cells different over 3000 frames. It needed explicit `floor(x + 0.5)`
+  rounding on both sides: ties rounded differently and, with gain ~1 in hot cores,
+  the difference no longer died out.

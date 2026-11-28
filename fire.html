@@ -122,6 +122,35 @@
         touch-action: manipulation;
       }
 
+      #status {
+        position: fixed;
+        top: 8px;
+        left: 10px;
+        z-index: 100000000;
+        font: 12px/1 monospace;
+        color: rgba(255, 255, 255, 0.55);
+        pointer-events: none;
+        user-select: none;
+      }
+      #status::before {
+        content: '';
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        margin-right: 6px;
+        border-radius: 50%;
+        background: #888;
+      }
+      #status[data-state='on']::before {
+        background: #7fdc6b;
+      }
+      #status[data-state='wait']::before {
+        background: #f5a623;
+      }
+      #status[data-state='off']::before {
+        background: #e5484d;
+      }
+
       #crosshair {
         opacity: 0;
         pointer-events: none;
@@ -133,6 +162,7 @@
   </head>
   <body class="center">
     <div id="canvas"></div>
+    <div id="status"></div>
     <button id="close" type="button" aria-label="close">&#x2715;</button>
     <script>
       /* fullscreen + landscape lock: needs a user gesture, so it is armed on the first touch/click */

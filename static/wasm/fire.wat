@@ -692,15 +692,15 @@
   (local $3 i32)
   (local $4 i32)
   (local $5 i64)
-  (local $6 i32)
+  (local $6 f64)
   (local $7 f64)
   (local $8 f64)
   (local $9 f64)
   (local $10 f64)
-  (local $11 i32)
+  (local $11 f64)
   (local $12 i32)
-  (local $13 f64)
-  (local $14 f64)
+  (local $13 i32)
+  (local $14 i32)
   (local $15 i32)
   (local $16 i64)
   (local $17 f64)
@@ -720,7 +720,7 @@
   f64.const 0.5
   f64.add
   f64.mul
-  local.set $13
+  local.set $7
   local.get $2
   f64.const 1.1
   f64.mul
@@ -731,14 +731,17 @@
   f64.add
   f64.const 0.3
   f64.mul
-  local.set $8
+  local.set $10
   local.get $0
   local.get $1
   i32.mul
-  local.tee $11
+  local.tee $12
   local.get $0
   i32.add
-  local.set $12
+  local.tee $13
+  local.get $0
+  i32.add
+  local.set $14
   loop $for-loop|0
    local.get $0
    local.get $4
@@ -746,11 +749,11 @@
    if
     local.get $4
     f64.convert_i32_s
-    local.tee $7
-    local.get $13
+    local.tee $6
+    local.get $7
     f64.sub
     local.set $9
-    local.get $7
+    local.get $6
     f64.const 0.05
     f64.mul
     local.get $2
@@ -762,7 +765,7 @@
     f64.mul
     f64.const 0.72
     f64.add
-    local.get $7
+    local.get $6
     f64.const 0.13
     f64.mul
     local.get $2
@@ -773,14 +776,14 @@
     f64.const 0.12
     f64.mul
     f64.add
-    local.set $14
+    local.set $8
     block $~lib/util/math/exp_lut|inlined.0 (result f64)
      local.get $9
      local.get $9
      f64.mul
      f64.const -1800
      f64.div
-     local.tee $7
+     local.tee $6
      i64.reinterpret_f64
      local.tee $5
      i64.const 52
@@ -811,7 +814,7 @@
        i64.eq
        br_if $~lib/util/math/exp_lut|inlined.0
        drop
-       local.get $7
+       local.get $6
        f64.const 1
        f64.add
        local.get $3
@@ -830,7 +833,7 @@
       i32.const 0
       local.set $3
      end
-     local.get $7
+     local.get $6
      f64.const 184.6649652337873
      f64.mul
      f64.const 6755399441055744
@@ -854,28 +857,28 @@
      i64.shl
      i64.add
      local.set $5
-     local.get $7
+     local.get $6
      local.get $9
      f64.const -6755399441055744
      f64.add
-     local.tee $7
+     local.tee $6
      f64.const -0.005415212348111709
      f64.mul
      f64.add
-     local.get $7
+     local.get $6
      f64.const -1.2864023111638346e-14
      f64.mul
      f64.add
-     local.tee $7
-     local.get $7
+     local.tee $6
+     local.get $6
      f64.mul
      local.set $9
      local.get $15
      f64.load
-     local.get $7
+     local.get $6
      f64.add
      local.get $9
-     local.get $7
+     local.get $6
      f64.const 0.16666666666665886
      f64.mul
      f64.const 0.49999999999996786
@@ -885,14 +888,14 @@
      local.get $9
      local.get $9
      f64.mul
-     local.get $7
+     local.get $6
      f64.const 0.008333335853059549
      f64.mul
      f64.const 0.0416666808410674
      f64.add
      f64.mul
      f64.add
-     local.set $7
+     local.set $6
      local.get $3
      i32.eqz
      if
@@ -908,7 +911,7 @@
         f64.reinterpret_i64
         local.tee $9
         local.get $9
-        local.get $7
+        local.get $6
         f64.mul
         f64.add
         f64.const 5486124068793688683255936e279
@@ -920,40 +923,40 @@
        i64.add
        local.tee $5
        f64.reinterpret_i64
-       local.tee $9
-       local.get $7
+       local.tee $11
+       local.get $6
        f64.mul
-       local.set $10
-       local.get $9
-       local.get $10
+       local.set $17
+       local.get $11
+       local.get $17
        f64.add
-       local.tee $17
+       local.tee $18
        f64.abs
        f64.const 1
        f64.lt
        if (result f64)
         f64.const 1
-        local.get $17
+        local.get $18
         f64.copysign
-        local.tee $18
-        local.get $17
-        f64.add
-        local.tee $7
+        local.tee $6
         local.get $18
-        local.get $7
-        f64.sub
-        local.get $17
         f64.add
+        local.tee $9
+        local.get $6
         local.get $9
-        local.get $17
         f64.sub
-        local.get $10
+        local.get $18
         f64.add
-        f64.add
-        f64.add
+        local.get $11
         local.get $18
         f64.sub
-        local.tee $7
+        local.get $17
+        f64.add
+        f64.add
+        f64.add
+        local.get $6
+        f64.sub
+        local.tee $6
         f64.const 0
         f64.eq
         if (result f64)
@@ -962,10 +965,10 @@
          i64.and
          f64.reinterpret_i64
         else
-         local.get $7
+         local.get $6
         end
        else
-        local.get $17
+        local.get $18
        end
        f64.const 2.2250738585072014e-308
        f64.mul
@@ -976,11 +979,19 @@
      f64.reinterpret_i64
      local.tee $9
      local.get $9
-     local.get $7
+     local.get $6
      f64.mul
      f64.add
     end
-    local.set $7
+    local.set $6
+    local.get $4
+    local.get $14
+    i32.add
+    i32.load8_u
+    f64.convert_i32_u
+    f64.const 160
+    f64.div
+    local.set $9
     global.get $assembly/index/scratch
     i32.const 181
     i32.mul
@@ -988,7 +999,7 @@
     i32.add
     global.set $assembly/index/scratch
     local.get $4
-    local.get $11
+    local.get $12
     i32.add
     f64.const 255
     global.get $assembly/index/scratch
@@ -1000,40 +1011,33 @@
     f64.sub
     f64.const 0.3
     f64.const 1.25
-    local.get $14
     local.get $8
-    local.get $7
+    local.get $10
+    local.get $6
     f64.mul
     f64.add
-    local.tee $7
-    local.get $7
+    local.tee $6
+    local.get $6
     f64.const 1.25
     f64.gt
     select
-    local.get $7
+    local.get $6
     f64.const 0.3
     f64.lt
     select
     f64.mul
-    local.tee $7
-    f64.ceil
-    local.tee $9
     local.get $9
-    f64.const -1
+    f64.mul
+    f64.const 0.5
     f64.add
-    local.get $9
-    f64.const -0.5
-    f64.add
-    local.get $7
-    f64.le
-    select
+    f64.floor
     f64.const 255
     f64.min
     i32.trunc_sat_f64_u
     local.tee $3
     i32.store8
     local.get $4
-    local.get $12
+    local.get $13
     i32.add
     local.get $3
     i32.store8
@@ -1061,43 +1065,36 @@
   f64.add
   f64.const 5
   f64.mul
-  local.tee $7
-  f64.ceil
-  local.tee $8
-  local.get $8
-  f64.const -1
+  f64.const 0.5
   f64.add
-  local.get $8
-  f64.const -0.5
-  f64.add
-  local.get $7
-  f64.le
-  select
+  f64.floor
   i32.trunc_sat_f64_s
   i32.const 245
   i32.add
-  local.set $4
+  local.set $12
   local.get $2
   f64.const 0.2
   f64.mul
   call $~lib/math/NativeMath.sin
   f64.const 0.8
   f64.mul
-  local.set $7
+  local.set $6
   local.get $2
   f64.const 0.3
   f64.mul
   call $~lib/math/NativeMath.sin
   f64.const 2
   f64.mul
-  local.set $8
+  local.set $7
+  i32.const 0
+  local.set $3
   loop $for-loop|00
    local.get $1
-   local.get $6
+   local.get $3
    i32.gt_s
    if
-    local.get $7
     local.get $6
+    local.get $3
     f64.convert_i32_s
     f64.const 0.045
     f64.mul
@@ -1105,78 +1102,88 @@
     f64.const 1.3
     f64.mul
     f64.sub
-    local.get $8
+    local.get $7
     f64.add
     call $~lib/math/NativeMath.sin
     f64.const 1.3
     f64.mul
     f64.add
-    local.tee $9
-    f64.ceil
-    local.tee $10
-    local.get $10
-    f64.const -1
+    f64.const 0.5
     f64.add
-    local.get $10
-    f64.const -0.5
-    f64.add
-    local.get $9
-    f64.le
-    select
+    f64.floor
     i32.trunc_sat_f64_s
-    local.set $15
+    local.set $14
     local.get $0
-    local.get $6
+    local.get $3
     i32.mul
-    local.tee $19
+    local.tee $15
     local.get $0
     i32.add
-    local.tee $11
+    local.tee $13
     local.get $0
     i32.add
-    local.set $20
+    local.set $19
     i32.const 0
-    local.set $3
+    local.set $4
     loop $for-loop|1
      local.get $0
-     local.get $3
+     local.get $4
      i32.gt_s
      if
-      local.get $3
-      local.get $15
+      local.get $4
+      local.get $14
       i32.add
-      local.tee $21
+      local.tee $20
       i32.const 1
       i32.sub
-      local.set $12
-      local.get $3
-      local.get $19
+      local.set $21
+      local.get $4
+      local.get $15
       i32.add
+      i32.const 255
+      local.get $12
       local.get $0
-      local.get $21
+      local.get $20
       i32.add
-      local.get $21
+      local.get $20
       local.get $0
       i32.sub
-      local.get $21
+      local.get $20
       local.get $0
-      local.get $21
+      local.get $20
       i32.le_s
       select
-      local.get $21
+      local.get $20
       i32.const 0
       i32.lt_s
       select
       local.tee $22
-      local.get $20
+      local.get $19
       i32.add
       i32.load8_u
-      local.get $11
-      local.get $21
+      local.get $20
       i32.const 1
       i32.add
-      local.tee $21
+      local.tee $20
       local.get $0
+      i32.add
+      local.get $20
+      local.get $0
+      i32.sub
+      local.get $20
+      local.get $0
+      local.get $20
+      i32.le_s
+      select
+      local.get $20
+      i32.const 0
+      i32.lt_s
+      select
+      local.get $13
+      i32.add
+      i32.load8_u
+      local.get $0
+      local.get $21
       i32.add
       local.get $21
       local.get $0
@@ -1190,49 +1197,53 @@
       i32.const 0
       i32.lt_s
       select
+      local.get $13
       i32.add
       i32.load8_u
-      local.get $0
-      local.get $12
-      i32.add
-      local.get $12
-      local.get $0
-      i32.sub
-      local.get $12
-      local.get $0
-      local.get $12
-      i32.le_s
-      select
-      local.get $12
-      i32.const 0
-      i32.lt_s
-      select
-      local.get $11
-      i32.add
-      i32.load8_u
-      local.get $11
+      local.get $13
       local.get $22
       i32.add
       i32.load8_u
       i32.add
       i32.add
       i32.add
-      local.get $4
+      local.tee $20
+      i32.const 2
+      i32.shr_u
+      i32.const -64
+      i32.add
+      i32.const 4
+      i32.shr_s
+      i32.add
+      local.tee $21
+      i32.const 257
+      i32.gt_s
+      if (result i32)
+       i32.const 257
+      else
+       local.get $21
+      end
+      local.get $20
       i32.mul
       i32.const 10
       i32.shr_u
+      local.tee $20
+      local.get $20
+      i32.const 255
+      i32.ge_u
+      select
       i32.store8
-      local.get $3
+      local.get $4
       i32.const 1
       i32.add
-      local.set $3
+      local.set $4
       br $for-loop|1
      end
     end
-    local.get $6
+    local.get $3
     i32.const 1
     i32.add
-    local.set $6
+    local.set $3
     br $for-loop|00
    end
   end
