@@ -65,7 +65,7 @@ nobody misses a message by not looking at the right moment.
   the module is used by the fire loop.
 - `fire.html` rotates the canvas by 90deg in portrait via CSS; `PositionMatrix`
   maps touches back.
-- Not found in this repo: the server side of `/ws` (to be located, see questions).
+- Server: `fire-server.js` (qjs-lws), see Done below. The old `upload-server.js` is removed.
 
 ## Proposals
 
@@ -133,7 +133,6 @@ Before anything public: remove or gate the `eval` message.
 
 ## Open questions
 
-- Where is the `/ws` server and can it change, or must it stay a plain mirror?
 - Text from keyboard only, or also a touch keyboard on phones?
 - Public room or private per link (affects `eval`, rate limits, moderation)?
 
@@ -148,3 +147,16 @@ Before anything public: remove or gate the `eval` message.
   the propagation, so they stay crisp instead of making holes (B1 to B3). Typed
   glyphs are now sent as `{type:'text', key, x, y}` and shown to the others too.
   Not done yet: room history for late joiners (B4/C5), text placement/backspace (B6).
+- 2026-11-28: `fire-server.js` replaces `upload-server.js`: a minimal room server on
+  qjs-lws that speaks the `lws-mirror-protocol` subprotocol (the C mirror plugin is
+  not built into qjs-lws). Room = path `/ws/<room>` (qjs-lws exposes only the path,
+  not the query; the client uses `?room=` or the file name). Relays to the others
+  (no echo), keeps the last 500 strokes/text of the last 90 s per room and replays
+  them to joiners (B4/C5 done), drops everything but `hello`/`blaze`/`text` (so no
+  `eval` reaches other pages), 64 KB limit. runit service `/var/service/fire-server`
+  (run as roman, 127.0.0.1:8999, `log/` child with svlogd -t in `log/main`, no REPL).
+  nginx: `/ws` proxies to it; `location = /fire.webmanifest` sets the MIME type
+  (added to the live `sites-available/ssl` by hand, backup `ssl.bak-fire`; the repo
+  copy of `nginx/ssl` differs from the live one in other places).
+- 2026-11-28: close button acts on pointerup and shields the fire's touch handlers
+  (it was unpressable: the window-level handlers swallowed the touch).

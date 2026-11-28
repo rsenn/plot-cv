@@ -7,11 +7,11 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <link rel="icon" type="image/svg+xml" href="static/fire.svg" />
-    <link rel="apple-touch-icon" href="static/fire192.png" />
+    <link rel="icon" type="image/svg+xml" href="static/fire.svg?v=2" />
+    <link rel="apple-touch-icon" href="static/fire192.png?v=2" />
     <link rel="manifest" href="fire.webmanifest" />
     <title>Interactive Fire</title>
-    <link rel="shortcut icon" type="image/x-icon" sizes="16x16 32x32 128x128" href="static/fire.ico" />
+    <link rel="shortcut icon" type="image/x-icon" sizes="16x16 32x32 128x128" href="static/fire.ico?v=2" />
     <style type="text/css">
       body,
       html {
@@ -116,6 +116,10 @@
         font: 20px/36px sans-serif;
         padding: 0;
         cursor: pointer;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        touch-action: manipulation;
       }
 
       #crosshair {
@@ -148,12 +152,24 @@
             if (document.fullscreenElement || document.webkitFullscreenElement) ['pointerdown', 'touchend', 'click'].forEach(function (u) { removeEventListener(u, f, true); });
           }, true);
         });
-        document.getElementById('close').addEventListener('click', function (e) {
+        /* the fire's own handlers swallow touches at the window (preventDefault: no click ever comes), so the
+           button takes the events itself and acts on pointerup */
+        var btn = document.getElementById('close'),
+          busy = false;
+        function close(e) {
+          e.preventDefault();
           e.stopPropagation();
+          if(busy) return;
+          busy = true;
+          setTimeout(function () { busy = false; }, 600);
           var exit = document.exitFullscreen || document.webkitExitFullscreen;
           try { screen.orientation && screen.orientation.unlock && screen.orientation.unlock(); } catch (x) {}
           if (exit && (document.fullscreenElement || document.webkitFullscreenElement)) exit.call(document);
           if (history.length > 1) history.back(); else window.close();
+        }
+        ['pointerup', 'click'].forEach(function (t) { btn.addEventListener(t, close); });
+        ['pointerdown', 'mousedown', 'mouseup', 'touchstart', 'touchmove', 'touchend', 'contextmenu'].forEach(function (t) {
+          btn.addEventListener(t, function (e) { e.stopPropagation(); e.preventDefault(); }, { passive: false });
         });
       })();
     </script>

@@ -871,7 +871,7 @@ function ReplayTrail(trail, time = performance.now() + 20) {
 }
 
 function NewWS(handlers) {
-  let url = WebSocketURL('/ws', { mirror: currentFile });
+  let url = WebSocketURL('/ws/' + encodeURIComponent(new URLSearchParams(location.search).get('room') || currentFile));
   let rws = new ReconnectingWebSocket(url, 'lws-mirror-protocol', handlers ?? {});
 
   define(globalThis, {
