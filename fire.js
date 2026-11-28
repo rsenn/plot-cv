@@ -14,7 +14,7 @@ import { chainRight, define, getConstructorChain, getPrototypeChain, getset, isC
 import trkl from './lib/trkl.js';
 import miscfixed6x13 from './static/json/miscfixed6x13.js';
 import { wasmBrowserInstantiate } from './wasm-helpers.js';
-import { ApplyEmbers, Ember, FireStep } from './fire-core.js';
+import { ApplyEmbers, ApplyGusts, ApplyLogs, Ember, FireStep, Gust, Log, Sparks } from './fire-core.js';
 
 console.log('fire.js loaded!');
 
@@ -457,6 +457,8 @@ function main() {
   const paletteHSL = CreatePaletteHSL();
 
   const pixels = Array.from({ length: height + 2 }).map((v, i) => new Uint8ClampedArray(buffer, i * width, width));
+  const gusts = [], logs = [], sparks = [];                 // oxygen puffs, burning logs, rising sparks (fire-core.js)
+  let lastNow = performance.now() / 1000;
   const embers = (globalThis.embers = []);                 // strokes and text that keep glowing for a while (fire-core.js)
   const { context } = crosskit;
   const image = context.createImageData(width, height);
@@ -511,10 +513,17 @@ function main() {
   function Fire() {
     const now = performance.now() / 1000;
 
+    const dt = Math.min(0.1, now - lastNow);
+
+    lastNow = now;
+
     FireStep(pixels, width, height, now, RandomByte);
 
     for(let draw of drawList.dequeue()) Ember(embers, draw.x, draw.y, now, 'stroke', draw.size);
 
+    ApplyLogs(pixels, width, height, logs, now, RandomByte);
+    ApplyGusts(pixels, width, height, gusts, now);
+    Sparks(pixels, width, height, sparks, now, dt, RandomByte);
     ApplyEmbers(pixels, width, height, embers, now, RandomByte);
 
     for(let group of fixedList) for (let draw of group) DrawPixel(draw, (randInt() & 0xff) | 0x80);
@@ -601,7 +610,18 @@ function main() {
     for(let ty = 0; ty < a.length * 2; ++ty) for (let tx = 0; tx < a[0].length * 2; ++tx) if(a[ty >> 1][tx >> 1] > 64) Ember(embers, x + tx, y + ty, now, 'text', 1, true);
   }
 
-  Object.assign(globalThis, { randInt, Draw, FixedPoints, Bresenham, RandomByte, Blaze, PutText });
+  /* a tap blows oxygen into the fire, a still long press puts a log on it; both are shown to the others, too */
+  function AddGust(x, y, remote) {
+    Gust(gusts, x, y, performance.now() / 1000);
+    if(!remote) SendWS({ type: 'gust', cid: globalThis.cid, x, y });
+  }
+
+  function AddLog(x, y, remote) {
+    Log(logs, x, y, performance.now() / 1000);
+    if(!remote) SendWS({ type: 'log', cid: globalThis.cid, x, y });
+  }
+
+  Object.assign(globalThis, { randInt, Draw, FixedPoints, Bresenham, RandomByte, Blaze, PutText, AddGust, AddLog });
 
   NewWS({
     onOpen() {
@@ -666,6 +686,8 @@ function main() {
         pt,
         start = timegen(),
         last,
+        t0,
+        right = false,
         iter = chainRight(MoveIterator, /*GenericPrinter, */ TouchIterator)(window);
 
       for await(let ev of iter) {
@@ -689,6 +711,8 @@ function main() {
           let obj = { ...pt, time };
 
           trail.push(obj);
+          t0 ??= Date.now();
+          if(ev.buttons & 2) right = true;
 
           if(prev) {
             for(let [x, y] of Bresenham(prev.x, prev.y, pt.x, pt.y)) add({ x, y, time });
@@ -700,6 +724,17 @@ function main() {
           } catch(e) {}
 
           prev = pt;
+        }
+      }
+
+      if(trail.length && !right) {
+        const a = trail[0],
+          b = trail[trail.length - 1],
+          held = Date.now() - t0;
+
+        if(Math.hypot(b.x - a.x, b.y - a.y) < 6) {
+          if(held < 300) AddGust(a.x, a.y);
+          else if(held >= 600) AddLog(a.x, a.y);
         }
       }
 
@@ -900,6 +935,11 @@ function NewWS(handlers) {
             break;
           case 'blaze': {
             ReplayTrail(data.trail);
+            break;
+          }
+          case 'gust':
+          case 'log': {
+            if(data.cid != globalThis.cid && Number.isFinite(data.x) && Number.isFinite(data.y)) globalThis[data.type == 'gust' ? 'AddGust' : 'AddLog'](data.x, data.y, true);
             break;
           }
           case 'text': {

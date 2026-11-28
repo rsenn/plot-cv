@@ -4,6 +4,10 @@
 /* seconds the things stay alive; the last 40% of the lifetime fades out */
 export const TTL = { stroke: 25, text: 90 };
 
+/* a log burns this long (seconds), then smoulders as ash for ASH more */
+export const LOG = { burn: 60, ash: 12, w: 16, h: 5 };
+const GUST_TTL = 1.4;
+
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
 /* the row above the fuel bed: smooth travelling bumps and one wandering gust instead of white noise,
@@ -92,4 +96,101 @@ export function ApplyEmbers(pixels, width, height, list, now, rnd) {
 
 function Put(pixels, width, height, x, y, v) {
   if(x >= 0 && x < width && y >= 0 && y < height && v > pixels[y][x]) pixels[y][x] = v;
+}
+
+/* oxygen: a puff at (x, y). It multiplies the heat around it, and because the next steps rise from that, the
+   flame flares up and the glow climbs. */
+export function Gust(list, x, y, now, strength = 1) {
+  list.push({ x, y, born: now, strength });
+}
+
+export function ApplyGusts(pixels, width, height, list, now) {
+  let n = 0;
+
+  for(const g of list) {
+    const age = (now - g.born) / GUST_TTL;
+
+    if(age >= 1) continue;
+    list[n++] = g;
+
+    const f = (1 - age) * (1 - age) * g.strength,
+      r = 14 + 22 * age;                       // the puff spreads while it fades
+
+    for(let y = Math.max(0, Math.floor(g.y - r * 1.6)); y < Math.min(height, g.y + r * 0.6); y++) {
+      for(let x = Math.max(0, Math.floor(g.x - r)); x < Math.min(width, g.x + r); x++) {
+        const dx = (x - g.x) / r,
+          dy = (y - g.y) / (r * 1.1),
+          d = Math.exp(-(dx * dx + dy * dy) * 2.5) * f;      // reaches higher than lower: the puff rises
+        const v = pixels[y][x];
+
+        if(d > 0.02) pixels[y][x] = Math.min(255, v * (1 + 1.4 * d) + 40 * d);
+      }
+    }
+  }
+
+  list.length = n;
+}
+
+/* a log: fuel that burns for a while. It glows hot while it lasts, shrinks, then smoulders as ash. */
+export function Log(list, x, y, now, id = Math.random()) {
+  list.push({ id, x, y, born: now });
+
+  if(list.length > 200) list.splice(0, list.length - 200);
+}
+
+export function ApplyLogs(pixels, width, height, list, now, rnd) {
+  let n = 0;
+
+  for(const l of list) {
+    const age = now - l.born;
+
+    if(age >= LOG.burn + LOG.ash) continue;
+    list[n++] = l;
+
+    const burning = age < LOG.burn,
+      frac = burning ? 1 - age / LOG.burn : 0,
+      ash = burning ? 0 : 1 - (age - LOG.burn) / LOG.ash,
+      w = Math.max(3, Math.round(LOG.w * (0.4 + 0.6 * frac)));
+
+    for(let ty = 0; ty < LOG.h; ty++) {
+      for(let tx = 0; tx < w; tx++) {
+        /* hotter in the middle, ragged at the ends; the underside (last row) glows least */
+        const mid = 1 - Math.abs(tx - w / 2) / (w / 2 + 1),
+          base = burning ? (150 + (rnd() % 106)) * (0.35 + 0.65 * frac) * (0.55 + 0.45 * mid) : (40 + (rnd() % 50)) * ash;
+
+        Put(pixels, width, height, Math.round(l.x - w / 2 + tx), l.y + ty, Math.round(ty == LOG.h - 1 ? base * 0.6 : base));
+      }
+    }
+  }
+
+  list.length = n;
+}
+
+/* sparks: now and then one leaves the flame tip, drifts up with a little jitter and fades. dt in seconds. */
+export function Sparks(pixels, width, height, list, now, dt, rnd) {
+  if(rnd() < 90 && list.length < 60) {
+    const x = rnd() % width;
+    let y = height - 1;
+
+    while(y > 0 && pixels[y][x] > 90) y--;
+
+    if(y > 8 && y < height - 25) list.push({ x, y, vx: ((rnd() % 21) - 10) * 1.2, vy: -(30 + (rnd() % 40)), born: now, ttl: 1.5 + (rnd() % 20) / 10 });
+  }
+
+  let n = 0;
+
+  for(const sp of list) {
+    const age = (now - sp.born) / sp.ttl;
+
+    if(age >= 1 || sp.y < 1) continue;
+    list[n++] = sp;
+
+    sp.x += (sp.vx + (rnd() % 11) - 5) * dt;
+    sp.y += sp.vy * dt;
+    sp.vy *= 1 - 0.3 * dt;
+
+    Put(pixels, width, height, Math.round(sp.x), Math.round(sp.y), Math.round((255 - age * 140) * (1 - age * age)));
+  }
+
+  list.length = n;
 }

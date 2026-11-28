@@ -160,3 +160,10 @@ Before anything public: remove or gate the `eval` message.
   copy of `nginx/ssl` differs from the live one in other places).
 - 2026-11-28: close button acts on pointerup and shields the fire's touch handlers
   (it was unpressable: the window-level handlers swallowed the touch).
+- 2026-11-28: oxygen gusts, logs and sparks in `fire-core.js` (A2, A4, A7). A tap
+  (short, no movement) blows a puff that multiplies the heat around it and rises with
+  the flame; a still press of 0.6 s or more puts a log (16x5 px) that glows for 60 s,
+  shrinks, then smoulders as ash for 12 s. Sparks leave the flame tips on their own.
+  `gust` and `log` messages are synced (the server keeps `log` in the room history,
+  `gust` is only relayed).
+  Not done: fuel map (A3), heat-dependent decay (A5), per-user colour (A6).

@@ -19,8 +19,8 @@ const port = +arg('-p', 8999);
 const MAX_SIZE = 64 * 1024;                   // bigger messages are dropped
 const KEEP_MS = 90 * 1000;                    // history: as long as the longest-lived thing in the fire (text)
 const KEEP_MAX = 500;                         // ... and at most this many messages per room
-const RELAY = new Set(['blaze', 'text']);     // what is kept and replayed; `hello` is only relayed
-const ALLOW = new Set([...RELAY, 'hello']);   // anything else (`eval`, ...) is dropped: nobody runs code in other pages
+const RELAY = new Set(['blaze', 'text', 'log']);     // what is kept and replayed; `hello` and `gust` (gone in a second) are only relayed
+const ALLOW = new Set([...RELAY, 'hello', 'gust']);   // anything else (`eval`, ...) is dropped: nobody runs code in other pages
 
 const rooms = new Map();                      // name -> { clients: Set<wsi>, history: [{ t, text }] }
 
