@@ -319,6 +319,7 @@ function main(...args) {
       client: [false, null, 'C'],
       server: [false, null, 'S'],
       debug: [false, null, 'x'],
+      daemon: [false, null, 'D'],      // no REPL and no terminal handling: runs under a supervisor (runit), logs to stdout
       tls: [false, null, 't'],
       'no-tls': [false, (v, pv, o) => ((o.tls = false), true), 'T'],
       address: [true, null, 'a'],
@@ -344,8 +345,21 @@ function main(...args) {
 
   let [prefix, suffix] = name.split(' ');
 
-  let repl = new REPL(`\x1b[38;5;165m${prefix} \x1b[38;5;39m${suffix}\x1b[0m`, false);
   const histfile = '.upload-server-history';
+  /* a daemon has no terminal: a stand-in with just the members used below, the global `repl` stays usable */
+  let repl = params.daemon
+    ? {
+        inspectOptions: { hideKeys: [], colors: false },
+        directives: {},
+        historyLoad() {},
+        loadSaveOptions() {},
+        historySave: () => 0,
+        readlineRemovePrompt() {},
+        printStatus: fn => (typeof fn == 'function' ? fn() : std.puts(fn + '\n')),
+        cleanup: () => std.exit(0),
+        run() {},
+      }
+    : new REPL(`\x1b[38;5;165m${prefix} \x1b[38;5;39m${suffix}\x1b[0m`, false);
   repl.historyLoad(histfile, false);
   repl.loadSaveOptions();
   repl.directives.i = [
@@ -1146,7 +1160,7 @@ function main(...args) {
   delete globalThis.DEBUG;
 
   createWS(
-    { protocol: 'ws', host: '0.0.0.0', port: 8999 },
+    { protocol: 'ws', host: address, port: +port },
     {
       onFd(fd, rd, wr) {
         //console.log('onFd', fd, rd, wr);
