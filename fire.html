@@ -1,6 +1,13 @@
 <!DOCTYPE html>
 <html>
   <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="fire.webmanifest" />
     <title>Interactive Fire</title>
     <link rel="shortcut icon" type="image/x-icon" sizes="16x16 32x32 128x128" href="static/fire.ico" />
     <style type="text/css">
@@ -93,6 +100,22 @@
         }
       }
 
+      #close {
+        position: fixed;
+        top: 6px;
+        right: 6px;
+        z-index: 100000000;
+        width: 36px;
+        height: 36px;
+        border: 0;
+        border-radius: 50%;
+        background: rgba(0, 0, 0, 0.4);
+        color: rgba(255, 255, 255, 0.7);
+        font: 20px/36px sans-serif;
+        padding: 0;
+        cursor: pointer;
+      }
+
       #crosshair {
         opacity: 0;
         pointer-events: none;
@@ -104,6 +127,34 @@
   </head>
   <body class="center">
     <div id="canvas"></div>
+    <button id="close" type="button" aria-label="close">&#x2715;</button>
+    <script>
+      /* fullscreen + landscape lock: needs a user gesture, so it is armed on the first touch/click */
+      (function () {
+        var de = document.documentElement;
+        function lock() {
+          var req = de.requestFullscreen || de.webkitRequestFullscreen;
+          var p = req && !(document.fullscreenElement || document.webkitFullscreenElement) ? req.call(de, { navigationUI: 'hide' }) : null;
+          function orient() {
+            try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(function () {}); } catch (e) {}
+          }
+          p && p.then ? p.then(orient, function () {}) : orient();
+        }
+        ['pointerdown', 'touchend', 'click'].forEach(function (t) {
+          addEventListener(t, function f() {
+            lock();
+            if (document.fullscreenElement || document.webkitFullscreenElement) ['pointerdown', 'touchend', 'click'].forEach(function (u) { removeEventListener(u, f, true); });
+          }, true);
+        });
+        document.getElementById('close').addEventListener('click', function (e) {
+          e.stopPropagation();
+          var exit = document.exitFullscreen || document.webkitExitFullscreen;
+          try { screen.orientation && screen.orientation.unlock && screen.orientation.unlock(); } catch (x) {}
+          if (exit && (document.fullscreenElement || document.webkitFullscreenElement)) exit.call(document);
+          if (history.length > 1) history.back(); else window.close();
+        });
+      })();
+    </script>
     <svg id="crosshair" width="25" height="25" version="1.1">
       <defs></defs>
       <g transform="translate(-127 -127)">

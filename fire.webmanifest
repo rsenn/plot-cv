@@ -1,0 +1,13 @@
+{
+  "name": "Interactive Fire",
+  "short_name": "fire",
+  "start_url": "fire.html",
+  "scope": ".",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "icons": [
+    { "src": "static/fire128.png", "sizes": "128x128", "type": "image/png" }
+  ]
+}
