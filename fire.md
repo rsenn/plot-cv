@@ -142,3 +142,9 @@ Before anything public: remove or gate the `eval` message.
 - 2026-11-28: fullscreen PWA manifest, landscape lock on first touch, close button
   (`59c4650`).
 - 2026-11-28: vector favicon, 192/512 px PNGs, manifest and head links (`a481b5d`).
+- 2026-11-28: new fire algorithm in `fire-core.js` (wind wave per row, breathing
+  decay, travelling fuel bumps and a wandering gust; proposals A1, partly A5) and
+  long-lived embers (strokes 25 s, text 90 s, fading in the last 40%) applied after
+  the propagation, so they stay crisp instead of making holes (B1 to B3). Typed
+  glyphs are now sent as `{type:'text', key, x, y}` and shown to the others too.
+  Not done yet: room history for late joiners (B4/C5), text placement/backspace (B6).

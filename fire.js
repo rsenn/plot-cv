@@ -14,6 +14,7 @@ import { chainRight, define, getConstructorChain, getPrototypeChain, getset, isC
 import trkl from './lib/trkl.js';
 import miscfixed6x13 from './static/json/miscfixed6x13.js';
 import { wasmBrowserInstantiate } from './wasm-helpers.js';
+import { ApplyEmbers, Ember, FireStep } from './fire-core.js';
 
 console.log('fire.js loaded!');
 
@@ -456,7 +457,7 @@ function main() {
   const paletteHSL = CreatePaletteHSL();
 
   const pixels = Array.from({ length: height + 2 }).map((v, i) => new Uint8ClampedArray(buffer, i * width, width));
-  const seedlist = (globalThis.seedlist = new DrawList());
+  const embers = (globalThis.embers = []);                 // strokes and text that keep glowing for a while (fire-core.js)
   const { context } = crosskit;
   const image = context.createImageData(width, height);
   const fps = 50;
@@ -508,44 +509,15 @@ function main() {
   }
 
   function Fire() {
-    for(let x = 0; x < width; x++) {
-      pixels[height][x] = 255 - (RandomByte() % 128);
-      pixels[height + 1][x] = 255 - (RandomByte() % 128);
-    }
+    const now = performance.now() / 1000;
 
-    for(let seed of seedlist) {
-      try {
-        pixels[seed.y][seed.x] = 255 - (RandomByte() % 128);
-      } catch(e) {}
-    }
+    FireStep(pixels, width, height, now, RandomByte);
 
-    for(let seed of seedlist.dequeue()) {
-    }
+    for(let draw of drawList.dequeue()) Ember(embers, draw.x, draw.y, now, 'stroke', draw.size);
 
-    for(let draw of drawList.dequeue()) {
-      DrawPixel(draw);
-
-      draw.time += 40;
-
-      seedlist.insert(draw);
-
-      //Blaze(draw.x, draw.y, 255 - (RandomByte() % 128));
-    }
+    ApplyEmbers(pixels, width, height, embers, now, RandomByte);
 
     for(let group of fixedList) for (let draw of group) DrawPixel(draw, (randInt() & 0xff) | 0x80);
-
-    for(let y = 0; y < height; y++) {
-      for(let x = 0; x < width; x++) {
-        /* prettier-ignore */ const sum = [
-          pixels[y + 1][Modulo(x - 1, width)], 
-          pixels[y + 1][x], 
-          pixels[y + 1][Modulo(x + 1, width)], 
-          pixels[y + 2][x]
-        ].reduce((a, p) => a + (p | 0), 0);
-
-        pixels[y][x] = (sum * 15) >>> 6;
-      }
-    }
   }
 
   async function Redraw() {
@@ -621,16 +593,15 @@ function main() {
     for(let ty = 0; ty < rows; ++ty) for (let tx = 0; tx < cols; ++tx) pixels[(y + ty) % h][(x + tx) % w] += a[ty][tx] / 2;
   }
 
-  function PutArray2(x, y, a) {
-    let rows = a.length * 2;
-    let cols = a[0].length * 2;
-    let w = pixels[0].length;
-    let h = pixels.length;
+  /* a glyph becomes long-lived embers: it stays readable for a while instead of being smeared into the fire */
+  function PutText(key, x, y) {
+    const a = miscfixed6x13[key];
+    const now = performance.now() / 1000;
 
-    for(let ty = 0; ty < rows; ++ty) for (let tx = 0; tx < cols; ++tx) pixels[(y + ty) % h][(x + tx) % w] = a[ty >> 1][tx >> 1];
+    for(let ty = 0; ty < a.length * 2; ++ty) for (let tx = 0; tx < a[0].length * 2; ++tx) if(a[ty >> 1][tx >> 1] > 64) Ember(embers, x + tx, y + ty, now, 'text', 1, true);
   }
 
-  Object.assign(globalThis, { randInt, Draw, FixedPoints, Bresenham, RandomByte, Blaze });
+  Object.assign(globalThis, { randInt, Draw, FixedPoints, Bresenham, RandomByte, Blaze, PutText });
 
   NewWS({
     onOpen() {
@@ -651,9 +622,11 @@ function main() {
 
     if(key == 'Shift') {
       globalThis.shiftPressed = pressed;
-    } else if(key in miscfixed6x13) {
-      PutArray2(xpos, 100, miscfixed6x13[key]);
+    } else if(pressed && key in miscfixed6x13) {
+      PutText(key, xpos, 100);
+      SendWS({ type: 'text', cid: globalThis.cid, key, x: xpos, y: 100 });
       xpos += 14;
+      if(xpos > width - 14) xpos = 0;
     }
   }
 
@@ -927,6 +900,10 @@ function NewWS(handlers) {
             break;
           case 'blaze': {
             ReplayTrail(data.trail);
+            break;
+          }
+          case 'text': {
+            if(data.cid != globalThis.cid && typeof data.key == 'string' && data.key.length == 1) globalThis.PutText(data.key, data.x | 0, data.y | 0);
             break;
           }
           case 'eval': {
