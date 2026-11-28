@@ -78,27 +78,27 @@
         box-sizing: border-box;
       }
 
+      /* the canvas always fills the whole screen (stretched); in portrait it is turned a quarter clockwise */
+      canvas {
+        position: fixed;
+        left: 0;
+        top: 0;
+        max-height: none;
+      }
       @media (orientation: portrait) {
         canvas {
-          height: 100vmin;
-          width: auto;
-          transform: rotate(90deg);
-        }
-        .center {
-          flex-direction: column;
-          align-items: center;
+          width: 100vh;
+          width: 100dvh;
+          height: 100vw;
+          transform-origin: 0 0;
+          transform: translateX(100vw) rotate(90deg);
         }
       }
       @media (orientation: landscape) {
         canvas {
-          height: auto;
-          max-height: 100vh;
           width: 100vw;
-        }
-
-        .center {
-          flex-direction: row;
-          align-items: flex-end;
+          height: 100vh;
+          height: 100dvh;
         }
       }
 

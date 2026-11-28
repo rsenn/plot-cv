@@ -84,6 +84,8 @@ function Refs(file) {
     for(const m of text.matchAll(/\bimport\(\s*["']([^"']+)["']\s*\)/g)) refs.push(Bare(m[1]));
   }
 
+  if(ext == '.webmanifest') for(const m of text.matchAll(/"src"\s*:\s*"([^"]+)"/g)) refs.push(m[1]);
+
   if(ext == '.css') {
     for(const m of text.matchAll(/@import\s+(?:url\()?["']?([^"')\s]+)/g)) refs.push(m[1]);
     for(const m of text.matchAll(/url\(\s*["']?([^"')]+)/g)) refs.push(m[1]);
