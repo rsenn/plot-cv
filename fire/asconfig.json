@@ -2,17 +2,19 @@
   "options": {
     "noAssert": true,
     "importMemory": true,
-    "sourceMap": true
+    "memoryBase": 65536,
+    "runtime": "stub"
   },
   "targets": {
     "debug": {
-      "outFile": "build/fire-debug.wasm",
-      "textFile": "build/fire-debug.wat",
-      "debug": true
+      "outFile": "../static/wasm/fire-debug.wasm",
+      "textFile": "../static/wasm/fire-debug.wat",
+      "debug": true,
+      "sourceMap": true
     },
     "release": {
-      "outFile": "build/fire.wasm",
-      "textFile": "build/fire.wat",
+      "outFile": "../static/wasm/fire.wasm",
+      "textFile": "../static/wasm/fire.wat",
       "optimizeLevel": 3,
       "shrinkLevel": 0,
       "converge": false

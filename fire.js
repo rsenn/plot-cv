@@ -418,7 +418,15 @@ function main() {
     ),
   );
 
-  LoadWASM();
+  /* the pixels live in WebAssembly memory so that the AssemblyScript step (fire/assembly/index.ts) and the JS code
+     see the same bytes; until the module is loaded, or if it fails to, fire-core.js does the step in JS */
+  const memory = new WebAssembly.Memory({ initial: 2 });
+  let wasmStep;
+
+  LoadWASM(memory).then(
+    ({ exports }) => (wasmStep = exports.step),
+    error => console.log('WASM not available, using JS:', error.message),
+  );
 
   document.addEventListener('contextmenu', event => event.preventDefault());
 
@@ -452,7 +460,7 @@ function main() {
     angle: 0,
   });
 
-  const buffer = new ArrayBuffer(width * (height + 2));
+  const buffer = memory.buffer;
   const palette = CreatePalette();
   const paletteHSL = CreatePaletteHSL();
 
@@ -517,7 +525,8 @@ function main() {
 
     lastNow = now;
 
-    FireStep(pixels, width, height, now, RandomByte);
+    if(wasmStep) wasmStep(width, height, now);
+    else FireStep(pixels, width, height, now, RandomByte);
 
     for(let draw of drawList.dequeue()) Ember(embers, draw.x, draw.y, now, 'stroke', draw.size);
 
@@ -982,12 +991,12 @@ function MakeClientID(rng = Math.random) {
   return [4, 4, 4, 4].map(n => randStr(n, ['ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz', '.-$'][randInt(0, 3)]), rng).join('');
 }
 
-async function LoadWASM(file = 'fire/build/fire.wasm') {
+async function LoadWASM(memory, file = 'static/wasm/fire.wasm') {
   let t = Date.now();
   let {
     module,
     instance: { exports },
-  } = await wasmBrowserInstantiate(file);
+  } = await wasmBrowserInstantiate(file, { env: { memory, abort: () => console.log('WASM abort') } });
 
   console.log(`WASM module loaded. Took ${Date.now() - t}ms`);
 

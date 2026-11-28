@@ -98,6 +98,7 @@ const data = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
 const pages = data.entries.filter(e => e.kind == 'demo' && !e.hidden).map(e => [e.href]);
 
 for(const file of ['directory.js', 'index.json']) Enqueue(path.join(root, file));
+Enqueue(path.join(root, 'static/wasm/fire.wasm'));      // fetched by fire.js at run time, no import names it
 if(fs.existsSync(path.join(root, 'previews'))) for(const f of fs.readdirSync(path.join(root, 'previews'))) Enqueue(path.join(root, 'previews', f));
 
 for(const [f] of pages) Enqueue(path.join(root, f));

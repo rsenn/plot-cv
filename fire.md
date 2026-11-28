@@ -61,8 +61,7 @@ nobody misses a message by not looking at the right moment.
 
 ### Other notes
 
-- `LoadWASM('fire/build/fire.wasm')` is called, but it is not checked here whether
-  the module is used by the fire loop.
+- WASM: see Done (AssemblyScript port of the fire step, `fire/assembly/index.ts`).
 - `fire.html` rotates the canvas by 90deg in portrait via CSS; `PositionMatrix`
   maps touches back.
 - Server: `fire-server.js` (qjs-lws), see Done below. The old `upload-server.js` is removed.
@@ -167,3 +166,12 @@ Before anything public: remove or gate the `eval` message.
   `gust` and `log` messages are synced (the server keeps `log` in the room history,
   `gust` is only relayed).
   Not done: fuel map (A3), heat-dependent decay (A5), per-user colour (A6).
+- 2026-11-28: AssemblyScript port of the fire step (`fire/assembly/index.ts`, build
+  with `cd fire && npm install && npm run build`, output `static/wasm/fire.wasm`,
+  5 KB, committed). The pixel buffer is a shared `WebAssembly.Memory`; module data
+  starts at 64 KiB so it never touches the pixels, nothing allocates. `fire.js`
+  uses it once loaded and falls back to the JS step (`fire-core.js`) if it fails.
+  Output is identical to JS (1 cell off by 1 in 1500 frames: a rounding tie);
+  0.27 ms vs 0.42 ms per frame in node, so only ~1.5x: the point is headroom for a
+  bigger grid. Only the step is ported; logs, gusts, sparks, embers stay in JS (sparse).
+  If `fire-core.js` `FireStep` changes, `index.ts` has to change with it.
