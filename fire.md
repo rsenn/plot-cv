@@ -1,0 +1,144 @@
+# fire
+
+Interactive fire demo: `fire.html` + `fire.js`. Several users share one fire
+over a WebSocket and draw or write into it. This file records how it works
+today and the planned improvements.
+
+## Idea
+
+Non-verbal chatroom communication in a room, a bit like fireflies. People draw
+and write things and the others see them. The fire is the medium: it should
+react (wind, oxygen, logs) and what people write must stay long enough that
+nobody misses a message by not looking at the right moment.
+
+## Current state
+
+### Files
+
+- `fire.html`: page, CSS, fullscreen/landscape-lock script, close button.
+- `fire.webmanifest`: fullscreen PWA manifest (landscape).
+- `fire.js`: all logic (about 1000 lines, `main()` holds the loop).
+- `static/fire.svg`, `static/fire{16,48,128,192,512}.png`, `static/fire.ico`: icons.
+- `static/json/miscfixed6x13.js`: bitmap font used for typed characters.
+
+### Fire algorithm (`Fire()` in `fire.js`)
+
+- Grid 320x200, one `Uint8` buffer with 2 extra rows at the bottom.
+- The 2 bottom rows are filled with random values (255 - random 0..127) each frame.
+- Each cell becomes `(sum of 3 cells below + cell 2 rows below) * 15 >>> 6`
+  (classic Doom fire, decay 15/64, x wraps with `Modulo`).
+- Palette from `CreatePalette()` / `CreatePaletteHSL()`, rendered with `putImageData`.
+- Loop: `fire(); redraw(); await animationFrame(1000/50)`.
+- Nothing varies over time: no wind, no fuel, no per-user colour. That is why it is dull.
+
+### Input
+
+- Mouse/touch trails go into `drawList`, each point is written as one hot pixel
+  (`DrawPixel`, size 2 also sets the 4 neighbours) and then moved into `seedlist`,
+  which re-ignites it every frame until dequeued.
+- Right button strokes go into `fixedList` and are redrawn every frame.
+- Key press: `KeyHandler` stamps a glyph of `miscfixed6x13` with `PutArray2` at the
+  fixed row `y=100` (xpos advances by 14). The glyph is written straight into the
+  fire buffer, so the averaging smears it within a few frames: it makes "holes".
+- Text "above the fire" (glow) is the same mechanism with hot values.
+
+### Network
+
+- `NewWS()` connects `WebSocketURL('/ws', { mirror: currentFile })` with protocol
+  `lws-mirror-protocol` (ReconnectingWebSocket). It looks like a plain mirror
+  (broadcast to everyone on the same `mirror` name): one global room.
+- Client id `cid` = random 16 hex chars in `localStorage`.
+- Messages (JSON, reassembled until `}` at the end):
+  - `hello {cid}`: on open.
+  - `blaze {cid, start, trail:[{x,y,time}]}`: sent when a stroke ends; receivers
+    run `ReplayTrail` (Bresenham between points, queued in `drawList` with the
+    original timing).
+  - `event`: ignored.
+  - `eval {cid, ...}`: runs received code in the page. SECURITY: remove or gate
+    this before any public room.
+  - `exception {cid, message, stack}`: sent on loop errors.
+- Messages exist only while replayed: a user who is not looking misses them.
+
+### Other notes
+
+- `LoadWASM('fire/build/fire.wasm')` is called, but it is not checked here whether
+  the module is used by the fire loop.
+- `fire.html` rotates the canvas by 90deg in portrait via CSS; `PositionMatrix`
+  maps touches back.
+- Not found in this repo: the server side of `/ws` (to be located, see questions).
+
+## Proposals
+
+### A. Fire algorithm
+
+1. Wind field: slow horizontal offset in the neighbour sampling from low-frequency
+   sines/noise, so the flame leans and sways.
+2. Oxygen gusts: local brightness boost with smooth falloff and some upward lift,
+   triggered by click/tap, long press or swipe (swipe direction becomes wind).
+   Remote gusts sent as small messages.
+3. Fuel map: second buffer with fuel per cell; the bottom row seeds from it instead
+   of pure noise. Strokes add fuel, so you draw a flame, not just a hot pixel.
+4. Logs: rectangle in the fuel map with a burn-down counter. Glows at the surface,
+   hotter in the middle, shrinks, leaves embers then ash. Draggable/placeable,
+   synced as `{type:'log', id, x, y, burn}`.
+5. Heat-dependent decay (depends on height and local value): hot core gives taller,
+   narrower tongues.
+6. Palette: optional blackbody palette, colour per fuel or per user (shows who wrote what).
+7. Sparks: a few particles flying out of the fire with a fade/glow.
+8. Performance: fixed timestep; check whether the WASM module can run the loop. Only
+   matters if the resolution grows.
+
+### B. Persistence of written/drawn content
+
+Core fix: a message layer outside the fire buffer, rendered on top every frame,
+instead of stamping glyphs into the fire.
+
+1. Message objects `{id, cid, text, x, y, color, born, ttl}` drawn as glow above the
+   fire (no holes). Fade slowly over 30..120 s, lifetime depending on length.
+2. Fire-reactive text: each glyph pixel feeds a little heat into the buffer, so the
+   text flickers and drifts with the flames but stays readable.
+3. Strokes as messages with their own `ttl`: they keep burning where drawn instead of
+   flashing once while the trail is replayed.
+4. Room history: server keeps the last N messages/strokes per room and replays them
+   to joiners.
+5. Unread hint: small ember/marker at the edge, or pulsing dot, when something new
+   appeared off-screen or while the tab was hidden.
+6. Typing UX: place text where you tap (not fixed row `y=100`), line wrap, backspace,
+   enter. On phones a real input element is needed (no key events without keyboard).
+
+### C. Communication
+
+1. Rooms: `?room=...` in the URL instead of the single global `mirror`; joining is
+   sharing a link.
+2. Presence: faint dot/cursor per connected user with colour and name, removed on
+   disconnect (the "fireflies" idea in its simplest form).
+3. Reactions as non-verbal signals: fixed set (gust, spark burst, log toss, ring).
+4. Typed protocol: `hello`, `stroke`, `text`, `gust`, `log`, `presence`, with
+   server-assigned id and timestamp; relative times in trails as `blaze` does.
+5. Late-join sync: server sends a snapshot of persistent state (messages, logs,
+   strokes), not only live events.
+6. Rate and size limits for strokes and text, per second and per message.
+7. Server side: needs either a small server module (history, snapshot, limits) or a
+   client acting as state keeper.
+
+## Suggested order
+
+1. Message layer with persistence and fade (B1, B2, B3): fixes the biggest complaint.
+2. Wind and gusts (A1, A2): makes the fire alive.
+3. Logs with fuel (A3, A4).
+4. Protocol cleanup, rooms, history (C1, C4, C5): needs the server.
+5. Presence and reactions (C2, C3), then the rest.
+
+Before anything public: remove or gate the `eval` message.
+
+## Open questions
+
+- Where is the `/ws` server and can it change, or must it stay a plain mirror?
+- Text from keyboard only, or also a touch keyboard on phones?
+- Public room or private per link (affects `eval`, rate limits, moderation)?
+
+## Done
+
+- 2026-11-28: fullscreen PWA manifest, landscape lock on first touch, close button
+  (`59c4650`).
+- 2026-11-28: vector favicon, 192/512 px PNGs, manifest and head links (`a481b5d`).
